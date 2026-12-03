@@ -33,6 +33,7 @@
     LJ.modules.forEach((m, mi) => indexSteps(m.steps, m.id === 'm7' || m.id === 'm1' ? null : mi, null));
     LJ.PROBETEST.tasks.forEach((t) => t.items.forEach((it) => (INDEX[it.id] = it)));
     LJ.profi.forEach((p) => p.items.forEach((it) => (INDEX[it.id] = it)));
+    if (LJ.uebung) LJ.uebung.themen.forEach((t) => [...t.ue, ...t.ck].forEach((it) => { INDEX[it.id] = it; AUFTRAG[it.id] = t.auftrag; }));
   };
   S.INDEX = INDEX;
 
@@ -129,6 +130,7 @@
       testBtn,
       stand,
       h('section', { class: 'karte' }, h('h3', null, 'Deine Ermittlungsakte'), h('ol', { class: 'akten' }, mods)),
+      uebungsKarte(),
       h('div', { class: 'zwei' }, hinweise, profi),
       h('section', { class: 'karte' }, h('h3', null, 'Merkblatt'), h('p', null, 'Alle Merken-Kästen auf einen Blick – zum Wiederholen und Ausdrucken.'), h('button', { class: 'btn', onclick: () => S.zeigeMerkblatt() }, 'Merkblatt öffnen')));
     flush();
@@ -502,6 +504,7 @@
     });
     ziel.append(h('div', { class: 'tab-wrap' }, h('table', { class: 'kt-tab' }, h('thead', null, h('tr', null, h('th', null, 'Lernziel'), h('th', null, 'Ampel'), h('th', null, 'Punkte'), h('th', null, ''))), h('tbody', null, zeilen))),
       h('p', { class: 'dezent' }, 'Grün ab 80 %, gelb ab 50 %, sonst rot. Eine Wiederholungsrunde hat 6 Aufgaben zu diesem Lernziel.'),
+      LJ.uebung ? h('div', { class: 'hinweis-karte' }, h('p', { class: 'box-label' }, 'Neu: Übungsakte'), C.mdEl('Auf deiner Übersicht ist jetzt die **Übungsakte** frei. Dort übst du gezielt die Aufgaben aus dem Probetest, die noch nicht geklappt haben – mit Erklärung, Übungen und Abschluss-Check.'), h('button', { class: 'btn', onclick: () => S.zeigeUebungsakte() }, 'Zur Übungsakte')) : null,
       h('div', { class: 'aktionen' }, h('button', { class: 'btn primaer', onclick: () => weiterStep(m, ms) }, 'Weiter')));
   }
   function wiederholung(m, lz, farbe) {
@@ -524,6 +527,121 @@
     inhalt.appendChild(h('p', { class: 'zaehler' }, `Übung ${r.item + 1} von ${r.ids.length}`));
     const id = r.ids[r.item];
     inhalt.appendChild(itemRunner(INDEX[id], `r${r.n}:${lz}:${id}`, { modus: 'lernen', auftrag: true, ctx: 'profil', weiter: () => { r.item++; speichern(); zeigeWiederholung(m, lz); } }));
+  }
+
+  /* ── Übungsakte nach dem Probetest ── */
+  const ueFrei = () => !!(state.pt && state.pt.fertig);
+  function ueStand() { if (!state.ue) state.ue = {}; return state.ue; }
+  function ueMuss(i) { const t = LJ.PROBETEST.tasks[i]; return !!(state.pt && state.pt.erg && t && state.pt.erg[i] < t.punkte); }
+  S.ueZusammenfassung = function (st) { // auch für die Lehrkraft
+    const pt = st && st.pt; if (!pt || !pt.fertig || !LJ.uebung) return null;
+    const muss = LJ.uebung.themen.filter((t, i) => pt.erg && pt.erg[i] < LJ.PROBETEST.tasks[i].punkte);
+    const ue = st.ue || {};
+    return { muss: muss.length, geschafft: muss.filter((t) => ue[t.nr] && ue[t.nr].geschafft).length, freiwillig: LJ.uebung.themen.filter((t) => !muss.includes(t) && ue[t.nr] && ue[t.nr].geschafft).length };
+  };
+  function uebungsKarte() {
+    if (!LJ.uebung) return null;
+    if (!ueFrei()) return h('section', { class: 'karte ue-karte gesperrt' }, h('h3', null, '🔒 Übungsakte'), h('p', { class: 'dezent' }, 'Wird frei, sobald du den Probetest im Abschlussfall abgegeben hast. Dann übst du hier gezielt die Themen, die im Probetest noch nicht geklappt haben.'));
+    const z = S.ueZusammenfassung(state);
+    return h('section', { class: 'karte ue-karte' }, h('h3', null, 'Übungsakte'),
+      h('p', null, z.muss ? `Im Probetest hat bei ${z.muss} ${z.muss === 1 ? 'Thema' : 'Themen'} noch nicht alles geklappt. Davon hast du ${z.geschafft} geschafft.` : 'Im Probetest hattest du überall die volle Punktzahl. Du kannst trotzdem jedes Thema freiwillig üben.'),
+      h('button', { class: 'btn ' + (z.muss > z.geschafft ? 'primaer' : ''), onclick: () => S.zeigeUebungsakte() }, z.muss > z.geschafft ? (Object.keys(state.ue || {}).length ? 'Weiter üben' : 'Jetzt üben') : 'Übungsakte öffnen'));
+  }
+  S.zeigeUebungsakte = function () {
+    if (!ueFrei()) return S.zeigeAkte();
+    const ue = ueStand();
+    const zeilen = LJ.uebung.themen.map((t, i) => {
+      const r = ue[t.nr]; const muss = ueMuss(i); const P = LJ.PROBETEST.tasks[i];
+      const status = r && r.geschafft ? h('span', { class: 'pill gut' }, 'geschafft ✓') : muss ? h('span', { class: 'pill warn' }, 'Das solltest du üben') : h('span', { class: 'pill dezent' }, 'freiwillig');
+      const lab = r && r.geschafft && r.phase === 'fertig' ? 'Noch einmal üben' : r && r.phase === 'fertig' ? 'Noch eine Runde' : r && r.phase ? 'weitermachen' : 'beginnen';
+      return h('li', { class: 'akte-k ' + (r && r.geschafft ? 'done' : muss ? 'active' : '') },
+        h('div', { class: 'akte-nr' }, t.nr),
+        h('div', { class: 'akte-txt' }, h('span', { class: 'akte-label' }, `Probetest Aufgabe ${t.nr} · ${state.pt.erg[i]} von ${P.punkte} Punkten`), h('b', null, t.titel), status),
+        h('div', { class: 'akte-st' }, h('button', { class: 'btn ' + (muss && !(r && r.geschafft) ? 'primaer' : ''), onclick: () => ueThemaStart(t) }, lab)));
+    });
+    seite(h('section', { class: 'band' }, h('div', { class: 'band-nr' }, 'Ü'), h('div', { class: 'band-txt' }, h('p', { class: 'band-label' }, 'Übungsakte'), h('h2', null, 'Gezielt üben nach dem Probetest'), h('p', { class: 'band-frage' }, 'Was hat im Probetest noch nicht geklappt – und wie bekommst du es sicher hin?'))),
+      h('section', { class: 'karte' }, C.mdEl('Jedes Thema gehört zu einer Aufgabe aus dem Probetest. So gehst du vor:\n1. **Lies** die Erklärung noch einmal.\n2. **Übe** mit den Aufgaben. Du hast wie immer zwei Versuche.\n3. **Zeig** im Abschluss-Check, dass du es kannst. Hier gibt es nur einen Versuch.\n\nFang mit den Themen an, die mit „Das solltest du üben“ markiert sind.'),
+        h('ol', { class: 'akten' }, zeilen)),
+      h('div', { class: 'aktionen' }, h('button', { class: 'btn', onclick: () => S.zeigeAkte() }, '← Zur Ermittlungsakte')));
+  };
+  function uePool(t) {
+    const F = LJ.FUNKTIONEN.join('|'), FO = LJ.FORMEN.join('|'), G = LJ.GLIED.join('|');
+    const passt = (it, lz) => {
+      const o = (it.options || []).join('|');
+      switch (t.typ) {
+        case 'tap': return it.type === 'tap' && lz === 'LZ1';
+        case 'fn': return it.type === 'choice' && o === F && lz !== 'LZ3';
+        case 'form': return it.type === 'choice' && o === FO;
+        case 'advsatz': return lz === 'LZ3' && (it.type === 'tap' || (it.type === 'choice' && o === F));
+        case 'comma': return it.type === 'comma';
+        case 'glied': return it.type === 'choice' && o === G;
+        case 'text': return (lz === 'LZ6' || lz === 'LZ7') && (it.type === 'text' || it.type === 'order');
+        default: return false;
+      }
+    };
+    return POOL.filter((p) => INDEX[p.id] && passt(INDEX[p.id], p.lz)).map((p) => p.id);
+  }
+  function ueThemaStart(t) {
+    const ue = ueStand(); const alt = ue[t.nr];
+    if (alt && alt.phase && alt.phase !== 'fertig') return zeigeThema(t);
+    const runde = alt ? (alt.runde || 1) + 1 : 1;
+    const benutzt = alt ? alt.benutzt || [] : [];
+    const pool = uePool(t).filter((id) => !benutzt.includes(id));
+    let ids, ck;
+    if (runde === 1) {
+      const falsch = C.shuffle(pool.filter((id) => { const a = state.ans[id]; return a && (!a.ok || a.n > 1); }), code + t.nr).slice(0, 2);
+      ids = [...falsch, ...t.ue.map((it) => it.id)];
+      ck = t.ck.map((it) => it.id);
+    } else {
+      const mix = C.shuffle(pool, code + t.nr + runde);
+      ids = mix.slice(0, 5); ck = mix.slice(5, 8);
+      if (ids.length < 5) ids = ids.concat(C.shuffle(t.ue.map((it) => it.id), code + runde).slice(0, 5 - ids.length));
+      if (ck.length < 3) ck = ck.concat(C.shuffle(t.ck.map((it) => it.id), code + runde + 'c').slice(0, 3 - ck.length));
+    }
+    ue[t.nr] = { runde, phase: 'merken', seite: 0, ids, item: 0, ck, citem: 0, cok: 0, geschafft: !!(alt && alt.geschafft), benutzt: benutzt.concat(ids, ck) };
+    speichern(); zeigeThema(t);
+  }
+  function zeigeThema(t) {
+    const r = ueStand()[t.nr];
+    const inhalt = h('div', { class: 'schritt' });
+    const kopfT = h('section', { class: 'band' }, h('div', { class: 'band-nr' }, 'Ü' + t.nr), h('div', { class: 'band-txt' }, h('p', { class: 'band-label' }, `Übungsakte · Runde ${r.runde}`), h('h2', null, t.titel), h('p', { class: 'band-frage' }, r.phase === 'merken' ? '1. Noch einmal erklärt' : r.phase === 'ueben' ? '2. Üben' : r.phase === 'check' ? '3. Abschluss-Check' : 'Ergebnis')));
+    seite(kopfT, inhalt, h('div', { class: 'aktionen' }, h('button', { class: 'btn text', onclick: () => S.zeigeUebungsakte() }, '← Zur Übungsakte')));
+    if (r.phase === 'merken') {
+      const seiten = (LJ.merkblatt || []).filter((m) => t.merken.includes(m.titel));
+      inhalt.appendChild(aufgabeKopf(null, '**Lies** dir die Erklärung noch einmal genau durch. **Klicke** dich mit „Weiter“ durch die Seiten.'));
+      const los = () => h('button', { type: 'button', class: 'btn primaer', onclick: () => { r.phase = 'ueben'; speichern(); zeigeThema(t); } }, 'Gelesen – zu den Übungen');
+      if (!seiten.length) { r.phase = 'ueben'; speichern(); return zeigeThema(t); }
+      const flach = [];
+      seiten.forEach((m) => (m.seiten || [{ titel: m.titel, blocks: m.blocks }]).forEach((x) => flach.push(x)));
+      inhalt.appendChild(pager(flach, { start: r.seite, onSeite: (i) => { if (r.seite !== i) { r.seite = i; speichern(); } }, fertig: los }));
+      return;
+    }
+    if (r.phase === 'ueben') {
+      if (r.item >= r.ids.length) { r.phase = 'check'; speichern(); return zeigeThema(t); }
+      inhalt.appendChild(h('p', { class: 'zaehler' }, `Übung ${r.item + 1} von ${r.ids.length}`));
+      const id = r.ids[r.item];
+      inhalt.appendChild(itemRunner(INDEX[id], `u${r.runde}:${t.nr}:${id}`, { modus: 'lernen', auftrag: true, ctx: 'uebung', weiter: () => { r.item++; speichern(); zeigeThema(t); } }));
+      return;
+    }
+    if (r.phase === 'check') {
+      if (r.citem >= r.ck.length) {
+        const n = r.ck.length; const noetig = Math.ceil((2 * n) / 3);
+        r.phase = 'fertig'; r.ergebnis = r.cok; if (r.cok >= noetig) r.geschafft = true;
+        speichern(); return zeigeThema(t);
+      }
+      if (r.citem === 0) inhalt.appendChild(h('div', { class: 'hinweis-karte' }, h('p', { class: 'box-label' }, 'Abschluss-Check'), C.mdEl(`Jetzt zeigst du, dass du es kannst: ${r.ck.length} Aufgaben, **je ein Versuch**, keine Lupe. Wenn du mindestens ${Math.ceil((2 * r.ck.length) / 3)} richtig hast, ist das Thema geschafft.`)));
+      inhalt.appendChild(h('p', { class: 'zaehler' }, `Check ${r.citem + 1} von ${r.ck.length}`));
+      const id = r.ck[r.citem];
+      inhalt.appendChild(itemRunner(INDEX[id], `uc${r.runde}:${t.nr}:${id}`, { modus: 'check', auftrag: true, ctx: 'uebung', onResult: (ok) => { if (ok) r.cok++; }, weiter: () => { r.citem++; speichern(); zeigeThema(t); } }));
+      return;
+    }
+    // Ergebnis
+    const n = r.ck.length; const ok = r.ergebnis >= Math.ceil((2 * n) / 3);
+    inhalt.append(h('div', { class: 'hinweis-karte' + (ok ? ' fertig' : '') }, h('p', { class: 'box-label' }, ok ? 'Thema geschafft!' : 'Noch nicht ganz'),
+      h('p', { class: 'gross' }, `${r.ergebnis} von ${n} richtig`),
+      C.mdEl(ok ? 'Stark! Dieses Thema sitzt jetzt. Nimm dir das nächste Thema in der Übungsakte vor.' : 'Das klappt noch nicht sicher. Mach noch eine Runde: Du liest die Erklärung noch einmal und bekommst neue Übungen.')),
+      h('div', { class: 'aktionen' }, ok ? null : h('button', { class: 'btn primaer', onclick: () => ueThemaStart(t) }, 'Noch eine Runde'), h('button', { class: 'btn' + (ok ? ' primaer' : ''), onclick: () => S.zeigeUebungsakte() }, 'Zur Übungsakte')));
+    if (ok) celebrate(inhalt.firstChild);
   }
 
   /* ── Profi-Akten ── */
