@@ -95,7 +95,7 @@
       return { cls: hilfe ? 'z-rot' : allExpress ? 'z-gruen' : 'z-gelb', txt: hilfe ? '!' : allExpress ? '✓' : '✓', tip: `abgeschlossen${scores ? ' · Check ' + scores : ''}${allExpress ? ' · Expressweg' : ''}` };
     });
     const hilfe = LJ.modules.some((m) => { const ms = mods[m.id]; return ms && Object.values(ms.checks || {}).some((c) => c.help); }) || (s.streak || 0) >= 3;
-    return { zellen, pts: s.pts || 0, hilfe, streak: s.streak || 0, pt: s.pt && s.pt.fertig ? s.pt.sum : null, fertig: !!s.fertig };
+    return { zellen, pts: s.pts || 0, hilfe, streak: s.streak || 0, pt: s.pt && s.pt.fertig ? s.pt.sum : null, fertig: !!s.fertig, ue: STUDENT.ueZusammenfassung ? STUDENT.ueZusammenfassung(s) : null };
   };
 
   /* ── Klasse ── */
@@ -116,14 +116,14 @@
     const rows = schueler.map((s) => { const z = T.zusammenfassung(s.state); return { s, z }; });
     const inaktiv = (s) => s.updated_at && (Date.now() - new Date(s.updated_at)) / 60000;
     const tab = h('table', { class: 'kt-tab matrix' },
-      h('thead', null, h('tr', null, h('th', null, 'Code / Name'), LJ.modules.map((m) => h('th', { class: 'mitte', title: m.titel }, m.kurz)), h('th', { class: 'mitte' }, 'Probetest'), h('th', { class: 'mitte' }, 'Punkte'), h('th', null, 'Hinweis'), h('th', null, 'zuletzt'))),
+      h('thead', null, h('tr', null, h('th', null, 'Code / Name'), LJ.modules.map((m) => h('th', { class: 'mitte', title: m.titel }, m.kurz)), h('th', { class: 'mitte' }, 'Probetest'), h('th', { class: 'mitte', title: 'Übungsakte: geschaffte von den zu übenden Themen' }, 'Übung'), h('th', { class: 'mitte' }, 'Punkte'), h('th', null, 'Hinweis'), h('th', null, 'zuletzt'))),
       h('tbody', null, rows.map(({ s, z }) => h('tr', { class: 'klickbar', onclick: () => T.zeigeSchueler(k, s) },
         h('td', null, h('b', null, nm[s.code] || ''), h('div', { class: 'dezent mono' }, s.code)),
         z.zellen.map((c) => h('td', { class: 'mitte' }, h('span', { class: 'zelle ' + c.cls, title: c.tip }, c.txt))),
-        h('td', { class: 'mitte' }, z.pt != null ? `${z.pt}/20` : '–'), h('td', { class: 'mitte' }, z.pts),
+        h('td', { class: 'mitte' }, z.pt != null ? `${z.pt}/20` : '–'), h('td', { class: 'mitte', title: z.ue ? `${z.ue.geschafft} von ${z.ue.muss} zu übenden Themen geschafft${z.ue.freiwillig ? ` · ${z.ue.freiwillig} freiwillig` : ''}` : 'Probetest noch nicht abgegeben' }, z.ue ? (z.ue.muss ? `${z.ue.geschafft}/${z.ue.muss}` : '✓') : '–'), h('td', { class: 'mitte' }, z.pts),
         h('td', null, z.hilfe ? h('span', { class: 'pill rot' }, 'braucht Hilfe') : null, z.streak >= 3 ? h('span', { class: 'pill warn' }, `${z.streak}× falsch in Folge`) : null),
         h('td', { class: 'dezent' }, C.zeitSeit(s.updated_at))))));
-    const legende = h('p', { class: 'legende' }, h('span', { class: 'zelle z-gruen' }, '✓'), ' Expressweg ', h('span', { class: 'zelle z-gelb' }, '✓'), ' mit Übungsrunde / Zweitem Weg ', h('span', { class: 'zelle z-aktiv' }, '…'), ' in Arbeit ', h('span', { class: 'zelle z-rot' }, '!'), ' braucht Hilfe (zweimal unter 3 im Check) ', h('span', { class: 'zelle z-leer' }, ''), ' noch nicht begonnen. Fahre mit der Maus über ein Feld für Details; klicke auf eine Zeile für die Einzelansicht.');
+    const legende = h('p', { class: 'legende' }, h('span', { class: 'zelle z-gruen' }, '✓'), ' Expressweg ', h('span', { class: 'zelle z-gelb' }, '✓'), ' mit Übungsrunde / Zweitem Weg ', h('span', { class: 'zelle z-aktiv' }, '…'), ' in Arbeit ', h('span', { class: 'zelle z-rot' }, '!'), ' braucht Hilfe (zweimal unter 3 im Check) ', h('span', { class: 'zelle z-leer' }, ''), ' noch nicht begonnen. „Übung“: geschaffte von den zu übenden Themen der Übungsakte. Fahre mit der Maus über ein Feld für Details; klicke auf eine Zeile für die Einzelansicht.');
     ziel.append(schueler.length ? h('div', { class: 'tab-wrap' }, tab) : h('p', null, 'Noch keine Codes. Lege sie unter „Codes & Namen“ an.'), legende);
     if (!store.demo) setTimeout(() => { if (document.body.contains(tab)) T.zeigeKlasse(k, 'uebersicht'); }, 60000);
   }
@@ -168,6 +168,7 @@
       h('div', { class: 'kennzahlen' }, h('div', null, h('b', null, z.pts), h('span', null, 'Punkte')), h('div', null, h('b', null, (st.badges || []).length), h('span', null, 'Abzeichen')), h('div', null, h('b', null, z.pt != null ? `${z.pt}/20` : '–'), h('span', null, 'Probetest')), h('div', null, h('b', null, z.hilfe ? 'ja' : 'nein'), h('span', null, 'braucht Hilfe'))),
       h('section', { class: 'karte' }, h('h3', null, 'Akten und Checks'), h('div', { class: 'tab-wrap' }, modTab)),
       h('section', { class: 'karte' }, h('h3', null, 'Fehlerschwerpunkte'), Object.keys(fehlerZaehl).length ? h('ul', null, Object.entries(fehlerZaehl).sort((a, b) => b[1] - a[1]).map(([e, n]) => h('li', null, `${FK[e] || e}: ${n}×`))) : h('p', { class: 'dezent' }, 'Keine typischen Fehler erfasst.')),
+      st.pt && st.pt.fertig && LJ.uebung ? h('section', { class: 'karte' }, h('h3', null, 'Übungsakte'), h('table', { class: 'kt-tab' }, h('thead', null, h('tr', null, h('th', null, 'Thema'), h('th', { class: 'mitte' }, 'Probetest'), h('th', null, 'Stand'))), h('tbody', null, LJ.uebung.themen.map((t, i) => { const r = (st.ue || {})[t.nr]; const P = LJ.PROBETEST.tasks[i]; const e = st.pt.erg ? st.pt.erg[i] : null; const muss = e != null && e < P.punkte; return h('tr', null, h('td', null, `${t.nr} ${t.titel}`), h('td', { class: 'mitte' }, e != null ? `${e}/${P.punkte}` : '–'), h('td', null, r && r.geschafft ? `geschafft ✓ (Runde ${r.runde}${r.phase !== 'fertig' ? ', übt gerade weiter' : ''})` : r ? (r.phase === 'fertig' ? `Check nicht bestanden (${r.ergebnis}/${r.ck.length}) – Runde ${r.runde}` : `in Arbeit (Runde ${r.runde})`) : muss ? 'noch nicht begonnen' : 'nicht nötig')); })))) : null,
       st.pt && st.pt.fertig ? h('section', { class: 'karte' }, h('h3', null, 'Probetest – Lernziele'), h('ul', null, Object.entries(st.pt.lz || {}).map(([lz, [p, mx]]) => h('li', null, `${LJ.lernzielKurz[lz]}: ${p}/${mx}`)))) : null,
       h('section', { class: 'karte' }, h('h3', null, 'Geschriebene Texte zum Ansehen'), texte.length ? texte : h('p', { class: 'dezent' }, 'Noch keine.')),
       selbst.filter(Boolean).length ? h('section', { class: 'karte' }, h('h3', null, 'Selbsteinschätzung'), selbst) : null,
