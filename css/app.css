@@ -501,3 +501,12 @@ input.eingabe.kurz { max-width: 420px; font-size: 1.05rem; }
 .erklaerung .satzbild .sb-txt { font-size: 1rem; }
 .ablauf.senkrecht .ab-schritt { flex: none; }
 .mz.hl { background: #fff4c2; font-weight: 700; padding: 0 .2rem; border-bottom: 3px solid #d4a800; }
+
+/* Übungsakte */
+.pill.gut { background: var(--gruen); color: #fff; }
+.akte-txt span.pill { justify-self: start; margin-top: .25rem; font-size: .78rem; }
+.akte-txt span.pill.warn, .akte-txt span.pill.gut { color: #fff; }
+.akte-txt span.pill.dezent { color: var(--accent); }
+.ue-karte { border-left: 4px solid var(--accent); }
+.ue-karte.gesperrt { border-left-color: var(--line); }
+.ue-karte .btn { margin-top: .4rem; }
