@@ -34,6 +34,7 @@
     LJ.PROBETEST.tasks.forEach((t) => t.items.forEach((it) => (INDEX[it.id] = it)));
     LJ.profi.forEach((p) => p.items.forEach((it) => (INDEX[it.id] = it)));
     if (LJ.uebung) LJ.uebung.themen.forEach((t) => [...t.ue, ...t.ck].forEach((it) => { INDEX[it.id] = it; AUFTRAG[it.id] = t.auftrag; }));
+    if (LJ.schreib) LJ.schreib.items.forEach((it) => { INDEX[it.id] = it; AUFTRAG[it.id] = LJ.schreib.auftrag[it.id.split('.').slice(0, 2).join('.')]; });
   };
   S.INDEX = INDEX;
 
@@ -122,7 +123,7 @@
       h('div', { class: 'stand-rang' }, h('p', { class: 'reihe' }, 'Dein Dienstgrad'), h('p', { class: 'rang-name' }, S.rang(state.pts, state.fertig)),
         h('div', { class: 'rang-balken', title: `${pct} %` }, h('div', { style: `width:${state.fertig ? 100 : pct}%` })),
         h('p', { class: 'dezent' }, state.fertig ? 'Du hast den Fall gelöst – höchster Dienstgrad!' : naechster ? `${state.pts} Punkte · noch ${naechster[0] - state.pts} bis „${naechster[1]}“` : `${state.pts} Punkte · Löse den Fall, um Meisterdetektivin / Meisterdetektiv zu werden.`)),
-      h('div', { class: 'stand-abz' }, h('p', { class: 'reihe' }, 'Abzeichen'), h('p', { class: 'sterne' }, akten.map((m) => h('span', { class: 'stern' + (state.badges.includes(m.id) ? ' an' : ''), title: m.kurz }, '★'))), h('p', { class: 'dezent' }, `${state.badges.length} von ${akten.length} Akten`)),
+      h('div', { class: 'stand-abz' }, h('p', { class: 'reihe' }, 'Abzeichen'), h('p', { class: 'sterne' }, akten.map((m) => h('span', { class: 'stern' + (state.badges.includes(m.id) ? ' an' : ''), title: m.kurz }, '★'))), h('p', { class: 'dezent' }, `${akten.filter((m) => state.badges.includes(m.id)).length} von ${akten.length} Akten`)),
       h('div', { class: 'stand-hinw' }, h('p', { class: 'reihe' }, 'Hinweise zum Fall'), h('p', { class: 'gross-zahl' }, `${state.clues.length} / 5`), h('p', { class: 'dezent' }, 'Mit allen fünf löst du den Fall.')),
       h('details', { class: 'punkte-info' }, h('summary', null, 'Wofür gibt es Punkte?'), renderBlocks(LJ.modules[0].steps[0].blocks.filter((b) => b.box === 'punkte' || b.box === 'raenge'))));
     seite(
@@ -131,6 +132,7 @@
       stand,
       h('section', { class: 'karte' }, h('h3', null, 'Deine Ermittlungsakte'), h('ol', { class: 'akten' }, mods)),
       uebungsKarte(),
+      schreibKarte(),
       h('div', { class: 'zwei' }, hinweise, profi),
       h('section', { class: 'karte' }, h('h3', null, 'Merkblatt'), h('p', null, 'Alle Merken-Kästen auf einen Blick – zum Wiederholen und Ausdrucken.'), h('button', { class: 'btn', onclick: () => S.zeigeMerkblatt() }, 'Merkblatt öffnen')));
     flush();
@@ -643,6 +645,159 @@
       h('div', { class: 'aktionen' }, ok ? null : h('button', { class: 'btn primaer', onclick: () => ueThemaStart(t) }, 'Noch eine Runde'), h('button', { class: 'btn' + (ok ? ' primaer' : ''), onclick: () => S.zeigeUebungsakte() }, 'Zur Übungsakte')));
     if (ok) celebrate(inhalt.firstChild);
   }
+
+  /* ── Schreibwerkstatt „Der Fall geht weiter“ (nach Abschlussfall + Übungsakte) ── */
+  function swFehlt() {
+    const f = [];
+    if (!state.fertig) f.push('den Abschlussfall lösen');
+    if (LJ.uebung) {
+      if (!ueFrei()) f.push('den Probetest abgeben');
+      else { const z = S.ueZusammenfassung(state); if (z && z.muss > z.geschafft) f.push(`in der Übungsakte ${z.muss - z.geschafft === 1 ? 'ein Thema' : (z.muss - z.geschafft) + ' Themen'} schaffen`); }
+    }
+    return f;
+  }
+  function swStand() { if (!state.sw) state.sw = { schritt: 1, max: 1, seite: 0, item: 0, plan: {}, werkzeuge: [], text: '', analyse: {}, feedback: '', profi: '', fertig: false }; return state.sw; }
+  function schreibKarte() {
+    if (!LJ.schreib) return null;
+    const fehlt = swFehlt();
+    if (fehlt.length) return h('section', { class: 'karte ue-karte gesperrt' }, h('h3', null, '🔒 Sonderermittlung: Der Fall geht weiter'), h('p', { class: 'dezent' }, `Eine Schreibwerkstatt für alle, die mit allem fertig sind. Dafür musst du noch ${fehlt.join(' und ')}.`));
+    const sw = state.sw;
+    return h('section', { class: 'karte ue-karte sw-karte' }, h('h3', null, '✎ Sonderermittlung: Der Fall geht weiter'),
+      h('p', null, sw && sw.fertig ? 'Deine Krimiszene ist fertig – Abzeichen „Krimiautorin / Krimiautor“ erhalten! Du kannst sie jederzeit ansehen oder einen Profi-Zusatz schreiben.' : 'Du hast alles geschafft. Jetzt wechselst du die Seite: Du wirst Krimiautorin oder Krimiautor und schreibst eine eigene spannende Szene.'),
+      h('button', { class: 'btn ' + (sw && sw.fertig ? '' : 'primaer'), onclick: () => S.zeigeSchreib() }, sw && sw.fertig ? 'Szene ansehen' : sw ? 'weiterschreiben' : 'Schreibwerkstatt öffnen'));
+  }
+  const SCHRITTE = ['Werkzeuge', 'Planen', 'Schreiben', 'Überarbeiten', 'Vorlesen'];
+  const SUBJ_ADV = ['als', 'während', 'bevor', 'nachdem', 'weil', 'da', 'damit', 'indem', 'obwohl', 'sodass', 'bis', 'seit', 'seitdem', 'wenn', 'wo', 'sobald', 'solange', 'ehe', 'falls'];
+  const SUBJ_KOMMA = ['weil', 'damit', 'nachdem', 'bevor', 'während', 'obwohl', 'indem', 'dass', 'ob', 'sodass', 'sobald', 'seitdem', 'als'];
+  const ARTIKEL = ['der', 'die', 'das', 'dem', 'den', 'des', 'ein', 'eine', 'einem', 'einen', 'einer', 'eines', 'zum', 'zur', 'meinem', 'meiner', 'seinem', 'seiner', 'ihrem', 'ihrer', 'unserer', 'unserem', 'diesem', 'dieser', 'jenem', 'morgen', 'heute', 'gestern', 'dahin', 'hierher', 'jetzt', 'zu', 'nach', 'in', 'an', 'auf'];
+  S.swAnalyse = function (text) {
+    const saetze = String(text || '').replace(/\s+/g, ' ').trim().replace(/([.!?…])\s+(?=[„"A-ZÄÖÜ])/g, '$1\u0001').split('\u0001').filter((x) => x.trim());
+    let woerter = 0; const funde = []; const hinweise = []; let anfang = 0; const verschieden = new Set();
+    saetze.forEach((satz, si) => {
+      const tok = satz.replace(/[„“"»«]/g, ' ').replace(/([,;:.!?…–])/g, ' $1 ').split(/\s+/).filter(Boolean);
+      const w = tok.filter((t) => /[A-Za-zÄÖÜäöüß]/.test(t)); woerter += w.length;
+      const frage = /\?\s*$/.test(satz);
+      let hatKomma = tok.includes(',');
+      tok.forEach((t, i) => {
+        const lw = t.toLowerCase(); const vor = i > 0 ? tok[i - 1].toLowerCase() : null; const nach = (tok[i + 1] || '').toLowerCase();
+        const praep = ['während', 'bis', 'seit'].includes(lw) && ARTIKEL.includes(nach);
+        const amAnfang = i === 0 || (i === 1 && /^[–-]$/.test(tok[0]));
+        if (SUBJ_ADV.includes(lw) && !praep && !(lw === 'wo' && frage) && (amAnfang || vor === ',' || vor === 'und' || vor === 'oder')) {
+          funde.push({ si, satz, wort: t, key: si + ':' + i + ':' + lw }); verschieden.add(lw); if (amAnfang) anfang++;
+          if (amAnfang && !hatKomma) hinweise.push(`Nach dem Nebensatz am Satzanfang fehlt vielleicht ein Komma: „${satz.slice(0, 60)}${satz.length > 60 ? ' …' : ''}“`);
+        }
+        if (!amAnfang && SUBJ_KOMMA.includes(lw) && !praep && vor && ![',', 'und', 'oder', 'sondern', 'aber', 'so', 'als', 'auch', 'nur', 'gerade', 'genau', 'kurz', 'lange', 'schon', 'noch', 'erst'].includes(vor) && !(lw === 'als' && (/er$/.test(vor) || ['anders', 'mehr', 'nichts', 'niemand', 'eher', 'lieber', 'sowohl'].includes(vor)))) {
+          const k = Math.max(0, i - 3); hinweise.push(`Vor „${t}“ fehlt vielleicht ein Komma: „… ${tok.slice(k, i + 3).join(' ').replace(/ ([,.!?])/g, '$1')} …“`);
+        }
+      });
+    });
+    return { woerter, saetze, funde, hinweise, anfang, verschieden: verschieden.size, anzahl: funde.length };
+  };
+  function ermittlerliste(text) {
+    const a = S.swAnalyse(text); const Z = LJ.schreib.ziele;
+    const zeile = (ok, txt) => h('li', { class: ok ? 'ok' : '' }, h('span', { class: 'haken' }, ok ? '✓' : '○'), txt);
+    return h('div', { class: 'sw-liste' }, h('p', { class: 'box-label' }, 'Deine Ermittlerliste'),
+      h('ul', null,
+        zeile(a.woerter >= Z.woerter, `${a.woerter} von mindestens ${Z.woerter} Wörtern`),
+        zeile(a.anzahl >= Z.saetze, `${a.anzahl} von mindestens ${Z.saetze} Adverbialsätzen`),
+        zeile(a.verschieden >= Z.verschieden, `${a.verschieden} von mindestens ${Z.verschieden} verschiedenen Subjunktionen`),
+        zeile(a.anfang >= Z.anfang, `${a.anfang} von mindestens ${Z.anfang} Adverbialsätzen am Satzanfang`),
+        zeile(!a.hinweise.length, a.hinweise.length ? `${a.hinweise.length} ${a.hinweise.length === 1 ? 'Stelle' : 'Stellen'} beim Komma prüfen` : 'Kommas: keine verdächtigen Stellen')),
+      a.hinweise.length ? h('details', { class: 'sw-hinw' }, h('summary', null, 'Komma-Stellen anzeigen'), h('ul', null, a.hinweise.map((x) => h('li', null, x)))) : null,
+      h('p', { class: 'dezent klein' }, 'Die Liste zählt Subjunktionen. Ob es wirklich Adverbialsätze sind, prüfst du in Schritt 4 selbst.'));
+  }
+  function swListeOk(text) { const a = S.swAnalyse(text); const Z = LJ.schreib.ziele; return a.woerter >= Z.woerter && a.anzahl >= Z.saetze && a.verschieden >= Z.verschieden && a.anfang >= Z.anfang; }
+  function swTextfeld(sw, feld, rows, liste) {
+    const box = h('div', null);
+    const ta = h('textarea', { class: 'eingabe gross sw-text', rows, spellcheck: 'true', placeholder: 'Schreibe hier …' });
+    ta.value = sw[feld] || '';
+    const listeEl = h('div', null, liste ? ermittlerliste(ta.value) : null);
+    let tm;
+    ta.addEventListener('input', () => { sw[feld] = ta.value; clearTimeout(tm); tm = setTimeout(() => { speichern(); if (liste) { listeEl.innerHTML = ''; listeEl.appendChild(ermittlerliste(ta.value)); } }, 600); });
+    box.append(h('div', { class: liste ? 'sw-schreib' : '' }, ta, liste ? listeEl : null));
+    return box;
+  }
+  S.zeigeSchreib = function (zu) {
+    if (swFehlt().length) return S.zeigeAkte();
+    const sw = swStand(); const L = LJ.schreib;
+    if (zu) { sw.schritt = zu; speichern(); }
+    const stepper = h('ol', { class: 'sw-stepper' }, SCHRITTE.map((t, i) => h('li', { class: (i + 1 === sw.schritt ? 'aktiv ' : '') + (i + 1 <= sw.max ? 'erreicht' : '') },
+      h('button', { type: 'button', disabled: i + 1 > sw.max, onclick: () => S.zeigeSchreib(i + 1) }, h('span', { class: 'sw-nr' }, String(i + 1)), t))));
+    const inhalt = h('div', { class: 'schritt' });
+    const weiter = (n) => { sw.schritt = n; sw.max = Math.max(sw.max, n); speichern(); S.zeigeSchreib(); };
+    seite(h('section', { class: 'band' }, h('div', { class: 'band-nr' }, '✎'), h('div', { class: 'band-txt' }, h('p', { class: 'band-label' }, 'Sonderermittlung · Schreibwerkstatt'), h('h2', null, L.titel), h('p', { class: 'band-frage' }, L.leitfrage))),
+      stepper, inhalt, h('div', { class: 'aktionen' }, h('button', { class: 'btn text', onclick: () => S.zeigeAkte() }, '← Zur Übersicht')));
+    if (sw.schritt === 1) {
+      if (!sw.p1lesen) {
+        inhalt.appendChild(pager(L.seiten, { start: sw.seite || 0, onSeite: (i) => { if (sw.seite !== i) { sw.seite = i; speichern(); } }, fertig: () => h('button', { type: 'button', class: 'btn primaer', onclick: () => { sw.p1lesen = true; speichern(); S.zeigeSchreib(); } }, 'Werkzeuge ausprobieren') }));
+        return;
+      }
+      if (sw.item < L.items.length) {
+        inhalt.appendChild(h('p', { class: 'zaehler' }, `Werkzeug-Training: Aufgabe ${sw.item + 1} von ${L.items.length}`));
+        const it = L.items[sw.item];
+        inhalt.appendChild(itemRunner(it, 'sw:' + it.id, { modus: 'lernen', auftrag: true, ctx: 'schreib', weiter: () => { sw.item++; speichern(); S.zeigeSchreib(); } }));
+        if (sw.item > 0) inhalt.appendChild(h('details', { class: 'sw-merk' }, h('summary', null, 'Die vier Werkzeuge noch einmal ansehen'), ...renderBlocks(L.seiten[1].blocks)));
+        return;
+      }
+      inhalt.append(h('div', { class: 'hinweis-karte fertig' }, h('p', { class: 'box-label' }, 'Werkzeug-Training geschafft'), C.mdEl('Du kennst jetzt die vier Werkzeuge. Als Nächstes **planst** du deine eigene Krimiszene.')),
+        h('div', { class: 'aktionen' }, h('button', { class: 'btn primaer', onclick: () => weiter(2) }, 'Weiter zu Schritt 2: Planen')));
+      return;
+    }
+    if (sw.schritt === 2) {
+      inhalt.appendChild(aufgabeKopf(null, '**Wähle** eine Ausgangslage für deine Krimiszene.'));
+      const szen = h('div', { class: 'sw-szenarien' }, L.szenarien.map((x) => h('button', { type: 'button', class: 'sw-szen' + (sw.szenario === x.id ? ' gewaehlt' : ''), onclick: () => { sw.szenario = x.id; speichern(); S.zeigeSchreib(); } }, h('b', null, `${x.id} · ${x.titel}`), h('span', null, x.text))));
+      inhalt.appendChild(szen);
+      inhalt.appendChild(aufgabeKopf(null, '**Plane** deine Szene. **Notiere** in Stichworten:'));
+      const felder = L.plan.map((f) => { const ta = h('textarea', { class: 'eingabe', rows: 2, placeholder: 'Stichworte …' }); ta.value = sw.plan[f.id] || ''; let tm; ta.addEventListener('input', () => { sw.plan[f.id] = ta.value; clearTimeout(tm); tm = setTimeout(speichern, 600); }); return h('label', { class: 'sw-feld' }, h('span', null, f.label), ta); });
+      inhalt.append(...felder);
+      inhalt.appendChild(h('div', { class: 'sw-feld' }, h('span', null, 'Welche Werkzeuge setzt du ein? (Den spannendsten Moment machst du mit der Zeitlupe.)'),
+        h('div', { class: 'sw-chips' }, L.werkzeuge.map((w) => { const an = sw.werkzeuge.includes(w); return h('button', { type: 'button', class: 'chip' + (an ? ' an' : ''), onclick: () => { sw.werkzeuge = an ? sw.werkzeuge.filter((x) => x !== w) : sw.werkzeuge.concat(w); speichern(); S.zeigeSchreib(); } }, (an ? '✓ ' : '') + w); }))));
+      inhalt.appendChild(h('div', { class: 'box box-tipp' }, h('span', { class: 'box-label' }, 'Tipp · So planst du gut'), C.mdEl('- Plane nur **eine** Szene, nicht den ganzen Fall.\n- Der spannendste Moment ist das Herz deiner Szene – dort setzt du die Zeitlupe ein.\n- Ein Cliffhanger am Ende ist erlaubt (und spannend).')));
+      inhalt.appendChild(h('div', { class: 'aktionen' }, h('button', { class: 'btn primaer', onclick: () => { if (!sw.szenario) return toast('Wähle zuerst eine Ausgangslage.'); if (!(sw.plan.hoehe || '').trim()) return toast('Notiere zuerst deinen spannendsten Moment.'); weiter(3); } }, 'Plan fertig – weiter zu Schritt 3: Schreiben')));
+      return;
+    }
+    const planInfo = () => { const s0 = L.szenarien.find((x) => x.id === sw.szenario); return h('details', { class: 'sw-merk' }, h('summary', null, 'Dein Plan'), s0 ? C.mdEl(`**${s0.titel}:** ${s0.text}`) : null, h('ul', null, L.plan.map((f) => h('li', null, h('b', null, f.label + ' '), sw.plan[f.id] || '–'))), sw.werkzeuge.length ? h('p', null, h('b', null, 'Werkzeuge: '), sw.werkzeuge.join(', ')) : null); };
+    if (sw.schritt === 3) {
+      inhalt.append(aufgabeKopf(null, '**Schreibe** deine Krimiszene (ca. 250 bis 350 Wörter). **Erzähle** im Präteritum. **Setze** die Werkzeuge gezielt ein – vor allem im spannendsten Moment.'), planInfo(),
+        h('details', { class: 'sw-merk' }, h('summary', null, 'Die vier Werkzeuge'), ...renderBlocks(L.seiten[1].blocks)),
+        swTextfeld(sw, 'text', 16, true),
+        h('div', { class: 'aktionen' }, h('button', { class: 'btn primaer', onclick: async () => { if (!swListeOk(sw.text) && !await C.frage('Deine Ermittlerliste ist noch nicht vollständig. Trotzdem weiter zum Überarbeiten?')) return; weiter(4); } }, 'Weiter zu Schritt 4: Überarbeiten')));
+      return;
+    }
+    if (sw.schritt === 4) {
+      const a = S.swAnalyse(sw.text);
+      const OPT = [...LJ.FUNKTIONEN, 'andere Funktion (z. B. obwohl)', 'kein Adverbialsatz'];
+      inhalt.appendChild(aufgabeKopf(null, '**Prüfe** deine Adverbialsätze. Hier steht jeder Satz, in dem die App eine Subjunktion gefunden hat. **Bestimme** jeweils die Funktion des Adverbialsatzes – oder wähle „kein Adverbialsatz“ (z. B. bei einem *dass*-Satz).'));
+      const zaehl = () => { const c = {}; a.funde.forEach((f) => { const v = sw.analyse[f.satz + '|' + f.wort.toLowerCase()]; if (v && v !== 'kein Adverbialsatz') c[v] = (c[v] || 0) + 1; }); return c; };
+      const ueberblick = h('p', { class: 'sw-ueberblick' });
+      const malen = () => { const c = zaehl(); ueberblick.innerHTML = ''; ueberblick.append(h('b', null, 'Deine Funktionen: '), ...LJ.FUNKTIONEN.map((f) => h('span', { class: 'chip' + (c[f] ? ' an' : '') }, `${f} ${c[f] || 0}`))); };
+      if (!a.funde.length) inhalt.appendChild(h('p', { class: 'dezent' }, 'Die App hat in deinem Text noch keine Adverbialsätze gefunden. Geh zurück zu Schritt 3 und baue welche ein.'));
+      inhalt.appendChild(h('ol', { class: 'sw-analyse' }, a.funde.map((f) => {
+        const key = f.satz + '|' + f.wort.toLowerCase();
+        const markiert = C.esc(f.satz).replace(new RegExp('(^|[^A-Za-zÄÖÜäöüß])(' + f.wort + ')(?=[^A-Za-zÄÖÜäöüß]|$)'), '$1<mark>$2</mark>');
+        const sel = h('select', { onchange: (e) => { sw.analyse[key] = e.target.value; speichern(); malen(); } }, h('option', { value: '' }, '– Funktion wählen –'), OPT.map((o) => h('option', { value: o, selected: sw.analyse[key] === o }, o)));
+        return h('li', null, h('p', { html: markiert }), sel);
+      })));
+      malen(); inhalt.appendChild(ueberblick);
+      inhalt.appendChild(aufgabeKopf(null, 'Überarbeite jetzt deine Szene:\n1. Fehlt eine Funktion ganz? **Baue** mindestens einen Adverbialsatz mit einer neuen Funktion ein.\n2. **Suche** den spannendsten Moment deiner Szene. **Dehne** ihn: **Ergänze** dort mindestens zwei weitere Adverbiale oder Adverbialsätze (Zeitlupe).\n3. **Geh** die Komma-Stellen der Ermittlerliste durch und **verbessere**, wo nötig.'));
+      inhalt.append(swTextfeld(sw, 'text', 16, true),
+        h('p', { class: 'dezent' }, 'Wenn du neue Adverbialsätze eingebaut hast, lade diese Seite über „Neu prüfen“ neu – dann erscheinen sie oben in der Liste.'),
+        h('div', { class: 'aktionen' }, h('button', { class: 'btn', onclick: () => S.zeigeSchreib() }, 'Neu prüfen'), h('button', { class: 'btn primaer', onclick: () => weiter(5) }, 'Weiter zu Schritt 5: Vorlesen')));
+      return;
+    }
+    // Schritt 5
+    inhalt.append(aufgabeKopf(null, '**Lies** deine Szene einer anderen Krimiautorin, einem anderen Krimiautor oder deiner Lehrkraft vor. **Lass** dir Rückmeldung geben:'),
+      h('ul', { class: 'sw-fragen' }, L.rueckfragen.map((q) => h('li', null, q))),
+      h('details', { class: 'sw-merk', open: true }, h('summary', null, 'Deine Szene'), h('div', { class: 'sw-lesen' }, ...String(sw.text || '').split(/\n+/).filter(Boolean).map((p) => h('p', null, p)))),
+      aufgabeKopf(null, '**Notiere** die wichtigste Rückmeldung und **schließe** deine Szene ab.'), swTextfeld(sw, 'feedback', 3, false));
+    if (!sw.fertig) {
+      inhalt.appendChild(h('div', { class: 'aktionen' }, h('button', { class: 'btn primaer', onclick: () => { if (!(sw.feedback || '').trim()) return toast('Notiere zuerst die wichtigste Rückmeldung.'); sw.fertig = true; sw.fertigAm = new Date().toISOString(); if (!state.badges.includes('krimi')) { state.badges.push('krimi'); state.pts += 50; } speichern(true); S.zeigeSchreib(); } }, 'Szene abschließen')));
+      return;
+    }
+    const k = h('div', { class: 'hinweis-karte fertig' }, h('p', { class: 'box-label' }, 'Abzeichen erhalten'), h('p', { class: 'gross' }, '✎ Krimiautorin / Krimiautor'), C.mdEl('Deine Szene ist abgeschlossen. Deine Lehrkraft kann sie jetzt lesen.'));
+    inhalt.append(k, h('h3', null, 'Profi-Zusatz (wenn noch Zeit ist)'), C.mdEl('- **Schreibe** dieselbe Szene noch einmal aus der Sicht des Täters oder der Täterin. Was verrät dieser Blick – und was nicht?\n- Oder: **Schreibe** eine zweite, kürzere Szene, die direkt an deinen Cliffhanger anschließt.'), swTextfeld(sw, 'profi', 10, true));
+    celebrate(k);
+  };
 
   /* ── Profi-Akten ── */
   S.zeigeProfi = function (p) {
