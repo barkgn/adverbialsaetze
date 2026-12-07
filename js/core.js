@@ -84,7 +84,7 @@
     if (hasSub) {
       let end = lw.indexOf(',', si); if (end === -1) end = lw.length;
       const letztes = lw[end - 1];
-      verbOk = (item.verbs || []).map((x) => x.toLowerCase()).includes(letztes);
+      verbOk = item.verbs ? item.verbs.map((x) => x.toLowerCase()).includes(letztes) : true; // ohne Verbliste (freie Sätze): Bau wird nur über Subjunktion und Komma geprüft
     }
     let vorfeldOk = true;
     if (item.vorfeldVerb && lw.length) {
