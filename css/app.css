@@ -510,3 +510,39 @@ input.eingabe.kurz { max-width: 420px; font-size: 1.05rem; }
 .ue-karte { border-left: 4px solid var(--accent); }
 .ue-karte.gesperrt { border-left-color: var(--line); }
 .ue-karte .btn { margin-top: .4rem; }
+
+/* Schreibwerkstatt */
+.sw-stepper { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+.sw-stepper button { display: flex; align-items: center; gap: .4rem; border: 1.5px solid var(--line-strong); background: #fff; padding: .35rem .7rem; border-radius: 999px; cursor: pointer; font-weight: 700; font-size: .9rem; color: var(--ink-muted, #555); }
+.sw-stepper button:disabled { opacity: .45; cursor: default; }
+.sw-stepper li.erreicht button { border-color: var(--accent); color: var(--accent); }
+.sw-stepper li.aktiv button { background: var(--accent); color: #fff; border-color: var(--accent); }
+.sw-nr { display: inline-flex; width: 1.3rem; height: 1.3rem; border-radius: 50%; align-items: center; justify-content: center; font-size: .78rem; border: 1.5px solid currentColor; }
+.sw-szenarien { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .6rem; margin: .5rem 0 1.2rem; }
+.sw-szen { text-align: left; border: 2px solid var(--line-strong); background: #fff; padding: .8rem .9rem; border-radius: 6px; cursor: pointer; display: flex; flex-direction: column; gap: .3rem; font: inherit; }
+.sw-szen b { color: var(--accent); }
+.sw-szen.gewaehlt { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.sw-feld { display: block; margin: .6rem 0; }
+.sw-feld > span { display: block; font-weight: 700; margin-bottom: .25rem; }
+.sw-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.sw-chips .chip, .sw-ueberblick .chip { cursor: pointer; background: #fff; color: var(--ink); border-color: var(--line-strong); font-weight: 600; }
+.chip.an { background: var(--accent); color: #fff; border-color: var(--accent); }
+.sw-schreib { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1rem; align-items: start; margin: .6rem 0; }
+@media (max-width: 860px) { .sw-schreib { grid-template-columns: 1fr; } }
+.sw-text { min-height: 22rem; }
+.sw-liste { border: 2px solid var(--accent); background: var(--accent-soft); padding: .8rem .9rem; border-radius: 6px; position: sticky; top: 1rem; }
+.sw-liste ul { list-style: none; margin: .3rem 0; padding: 0; display: grid; gap: .35rem; }
+.sw-liste li { display: flex; gap: .45rem; align-items: baseline; }
+.sw-liste li.ok { color: var(--gruen); font-weight: 700; }
+.sw-liste .haken { width: 1rem; flex: none; text-align: center; }
+.sw-liste .klein { font-size: .82rem; margin: .4rem 0 0; }
+.sw-hinw ul { list-style: disc; padding-left: 1.1rem; font-size: .88rem; }
+.sw-merk { margin: .6rem 0; border: 1.5px solid var(--line); padding: .5rem .8rem; border-radius: 6px; background: #fff; }
+.sw-merk summary { cursor: pointer; font-weight: 700; color: var(--accent); }
+.sw-analyse { padding-left: 1.3rem; display: grid; gap: .7rem; margin: .6rem 0 1rem; }
+.sw-analyse p { margin: 0 0 .3rem; }
+.sw-analyse mark { background: #fff4c2; font-weight: 700; padding: 0 .15rem; }
+.sw-analyse select { max-width: 16rem; }
+.sw-ueberblick { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.sw-lesen p { margin: 0 0 .6rem; line-height: 1.6; }
+.sw-fragen li { margin: .2rem 0; }
