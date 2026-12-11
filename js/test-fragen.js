@@ -53,7 +53,7 @@ window.TEST_FRAGEN = {
      {
       "id": "tA.2c",
       "type": "choice",
-      "prompt": "Der Bus hielt **vor dem Museum**.",
+      "prompt": "Die Klasse kam **aus dem Museum**.",
       "options": [
        "lokal",
        "temporal",
@@ -87,7 +87,7 @@ window.TEST_FRAGEN = {
      {
       "id": "tA.3a",
       "type": "choice",
-      "prompt": "Wir übernachten **dort**.",
+      "prompt": "Die Klasse wartete **geduldig** auf den Bus.",
       "options": [
        "Adverb",
        "Adjektiv",
@@ -99,7 +99,7 @@ window.TEST_FRAGEN = {
      {
       "id": "tA.3b",
       "type": "choice",
-      "prompt": "Die Führung dauerte **den ganzen Vormittag**.",
+      "prompt": "**Während der Fahrt** sangen alle.",
       "options": [
        "Adverb",
        "Adjektiv",
@@ -184,7 +184,7 @@ window.TEST_FRAGEN = {
      {
       "id": "tA.5a",
       "type": "comma",
-      "target": "Bevor der Zug abfuhr kaufte Mara noch Wasser."
+      "target": "Nach dem Ausflug waren alle müde weil sie viel gelaufen waren."
      },
      {
       "id": "tA.5b",
@@ -202,7 +202,7 @@ window.TEST_FRAGEN = {
      {
       "id": "tA.6a",
       "type": "choice",
-      "prompt": "Lena hofft, **dass das Wetter hält**.",
+      "prompt": "Tom glaubt, **dass der Bus Verspätung hat**.",
       "options": [
        "Adverbialsatz",
        "Subjektsatz",
@@ -235,7 +235,7 @@ window.TEST_FRAGEN = {
      {
       "id": "tA.7b",
       "type": "text",
-      "prompt": "**Verbinde** die beiden Hauptsätze zu einem Satzgefüge mit einem **temporalen** Adverbialsatz: *Die Klasse kam am Bahnhof an. Der Zug war schon weg.*"
+      "prompt": "**Verbinde** die beiden Hauptsätze zu einem Satzgefüge mit einem **finalen** Adverbialsatz: *Die Klasse ging früh los. Sie wollte den Zug erreichen.*"
      }
     ]
    }
@@ -294,7 +294,7 @@ window.TEST_FRAGEN = {
      {
       "id": "tB.2c",
       "type": "choice",
-      "prompt": "Die Bälle lagen **unter der Bank**.",
+      "prompt": "Ella kam **aus der Kabine**.",
       "options": [
        "lokal",
        "temporal",
@@ -328,7 +328,7 @@ window.TEST_FRAGEN = {
      {
       "id": "tB.3a",
       "type": "choice",
-      "prompt": "Das Spiel beginnt **gleich**.",
+      "prompt": "Die Spieler warteten **ruhig** auf den Anpfiff.",
       "options": [
        "Adverb",
        "Adjektiv",
@@ -340,7 +340,7 @@ window.TEST_FRAGEN = {
      {
       "id": "tB.3b",
       "type": "choice",
-      "prompt": "Die Mannschaft trainierte **jeden Abend**.",
+      "prompt": "**Während der Halbzeit** tranken alle Wasser.",
       "options": [
        "Adverb",
        "Adjektiv",
@@ -425,7 +425,7 @@ window.TEST_FRAGEN = {
      {
       "id": "tB.5a",
       "type": "comma",
-      "target": "Nachdem der Schiedsrichter gepfiffen hatte jubelten die Fans."
+      "target": "Vor dem Spiel waren alle nervös weil der Gegner stark war."
      },
      {
       "id": "tB.5b",
@@ -476,7 +476,7 @@ window.TEST_FRAGEN = {
      {
       "id": "tB.7b",
       "type": "text",
-      "prompt": "**Verbinde** die beiden Hauptsätze zu einem Satzgefüge mit einem **kausalen** Adverbialsatz: *Ella war müde. Sie hatte lange trainiert.*"
+      "prompt": "**Verbinde** die beiden Hauptsätze zu einem Satzgefüge mit einem **finalen** Adverbialsatz: *Ella trainierte jeden Tag. Sie wollte ins Team kommen.*"
      }
     ]
    }
