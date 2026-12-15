@@ -182,6 +182,31 @@
     }
     return { p: Math.min(p, task.punkte), max: task.punkte, detail };
   };
+  /* Automatische Kurzbegründung bei Teilpunkten in Satz-Aufgaben (Rückmeldebogen) */
+  C.begruendung = function (item, v, d) {
+    const t = String(v || '').trim();
+    if (!t) return 'Keine Antwort.';
+    if (!d || d.p >= d.max) return '';
+    if (d.auto != null && d.p < d.auto) return 'Bewertet von der Lehrkraft.';
+    if (item.type !== 'text') return '';
+    const c = C.satzCheck(item, t);
+    const lw = woerterVon(t.replace(/,/g, ' , ')).map((x) => x.toLowerCase());
+    const subs = (item.subs || []).map((x) => x.toLowerCase());
+    const nenn = subs.map((x) => (x === 'um' ? '„um … zu“' : `„${x}“`)).join(' oder ');
+    const ALLE = ['als', 'während', 'bevor', 'nachdem', 'weil', 'da', 'damit', 'obwohl', 'indem', 'sodass', 'wenn', 'seit', 'seitdem', 'bis', 'dass', 'ob'];
+    const g = [];
+    if (!c.hasSub) {
+      const passend = lw.find((w) => subs.includes(w));
+      const andere = lw.find((w) => ALLE.includes(w) && !subs.includes(w));
+      if (passend) g.push(`Vor der Subjunktion „${passend}“ fehlt das Komma.`);
+      else if (andere) g.push(`Die Subjunktion „${andere}“ passt hier nicht – gefragt war ${nenn}.`);
+      else g.push(`Der Satz enthält keinen passenden Adverbialsatz mit ${nenn}.`);
+    } else {
+      if (!c.hasComma) g.push('Das Komma zwischen Hauptsatz und Nebensatz fehlt.');
+      if (!c.verbOk) g.push('Im Nebensatz steht das finite Verb nicht richtig am Ende, oder die Verbform bzw. Zeitform passt nicht.');
+    }
+    return g.join(' ') || (d.auto != null && d.p !== d.auto ? 'Bewertet von der Lehrkraft.' : '');
+  };
   /* Notenschlüssel Test (20 VP) mit Tendenz: 19 VP = 1, 10 VP = 4 (linear, 1,5 VP je halbe Note), 4 VP = 5-6 (linear),
      unter 4 VP (< 20 %) höchstens 6+; halbe Werte zugunsten der Schülerin / des Schülers gerundet */
   C.NOTENSCHLUESSEL = [[19, '1'], [18, '1-'], [17.5, '1-2'], [16.5, '2+'], [16, '2'], [15, '2-'], [14.5, '2-3'], [13.5, '3+'], [13, '3'], [12, '3-'], [11.5, '3-4'], [10.5, '4+'], [10, '4'], [8.5, '4-'], [7.5, '4-5'], [6.5, '5+'], [5.5, '5'], [4.5, '5-'], [4, '5-6'], [2, '6+'], [0, '6']];
