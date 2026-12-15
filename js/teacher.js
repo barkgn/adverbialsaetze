@@ -194,7 +194,8 @@
     const kopfZeile = h('div', { class: 'test-steuer' },
       h('p', null, k.test_open ? h('b', { class: 'warn' }, 'Der Test ist freigeschaltet.') : 'Der Test ist geschlossen.', ' Schülerinnen und Schüler sehen den Test erst, wenn er freigeschaltet ist. Wer begonnen hat, kann auch nach dem Schließen noch abgeben.'),
       h('button', { class: 'btn ' + (k.test_open ? '' : 'primaer'), onclick: async () => { try { await store.setTestOpen(k.id, !k.test_open); k.test_open = !k.test_open; T.zeigeKlasse(k, 'test'); } catch (e) { fehler(e); } } }, k.test_open ? 'Test schließen' : 'Test freischalten'),
-      h('button', { class: 'btn', onclick: () => csv(k, schueler, res, auswerten) }, 'Ergebnisse als CSV'));
+      h('button', { class: 'btn', onclick: () => csv(k, schueler, res, auswerten) }, 'Ergebnisse als CSV'),
+      h('button', { class: 'btn', onclick: () => wordBoegen(k, schueler, res, keyA, keyB) }, 'Rückmeldebögen (Word)'));
     if (!keyA) ziel.append(h('div', { class: 'box box-achtung' }, h('span', { class: 'box-label' }, 'Lösungsschlüssel fehlt'), C.mdEl('Der Lösungsschlüssel für den Test ist nicht in der Datenbank. Führe in Supabase die Datei **testschluessel.sql** aus (siehe Anleitung).')));
     const zeilen = schueler.map((s) => {
       const r = res.find((x) => x.student_id === s.id);
@@ -216,6 +217,7 @@
     const komma = (x) => String(x).replace('.', ',');
     const speichern = async (m) => { r.manual = m; try { await store.saveManual(s.id, m); } catch (er) { fehler(er); } testDetail(k, s, r, auswerten); };
     const setzeTeil = (id, wert) => { const m = Object.assign({}, r.manual || {}); const it = Object.assign({}, m._items || {}); if (wert == null) delete it[id]; else it[id] = wert; if (Object.keys(it).length) m._items = it; else delete m._items; speichern(m); };
+    const setzeNotiz = (id, text) => { const m = Object.assign({}, r.manual || {}); const no = Object.assign({}, m._notes || {}); const tx = String(text || '').trim(); if (tx) no[id] = tx; else delete no[id]; if (Object.keys(no).length) m._notes = no; else delete m._notes; speichern(m); };
     const setzeAufgabe = (nr, wert) => { const m = Object.assign({}, r.manual || {}); if (wert === '' || wert == null) delete m[nr]; else m[nr] = +wert; speichern(m); };
     const teilZeile = (d) => {
       const ov = ((r.manual || {})._items || {})[d.id]; const hand = ov != null;
@@ -228,7 +230,9 @@
         d.items.map((it) => { const v = (r.answers || {})[it.id]; return h('div', { class: 'erg-zeile ' + zustand }, h('span', { class: 'erg-ico' }, zustand === 'gut' ? '✔' : zustand === 'teil' ? '◐' : '✘'), h('div', null, it.prompt ? C.mdEl(it.prompt) : null, h('p', { html: '<b>Antwort:</b> ' + C.inl(C.antwortText(it, v)) }), h('p', { class: 'dezent', html: 'Erwartet: ' + C.inl(C.loesungText(it)) }))); }),
         h('div', { class: 'bew' }, h('span', { class: 'bew-label' }, 'Bewertung:'), ...knoepfe,
           h('span', { class: 'bew-auto' }, hand ? `von Hand (automatisch: ${komma(d.auto)})` : 'automatisch'),
-          hand ? h('button', { type: 'button', class: 'btn text', onclick: () => setzeTeil(d.id, null) }, '↺ zurück auf automatisch') : null));
+          hand ? h('button', { type: 'button', class: 'btn text', onclick: () => setzeTeil(d.id, null) }, '↺ zurück auf automatisch') : null),
+        (() => { const autoG = d.items[0].type === 'text' ? C.begruendung(d.items[0], (r.answers || {})[d.items[0].id], d) : ''; const no = ((r.manual || {})._notes || {})[d.id] || '';
+          return h('input', { class: 'bew-notiz', type: 'text', value: no, placeholder: autoG ? `Kommentar für den Rückmeldebogen – leer lassen = automatisch: „${autoG}“` : 'Kommentar für den Rückmeldebogen (optional)', title: 'Erscheint im Word-Rückmeldebogen', onchange: (e) => setzeNotiz(d.id, e.target.value) }); })());
     };
     seite(h('div', { class: 'klassen-kopf' }, h('button', { class: 'btn text', onclick: () => T.zeigeKlasse(k, 'test') }, '← Test'), h('h2', null, `Test ${r.variant}: ${nm[s.code] || ''} ${s.code}`), a ? h('span', { class: 'pill' }, `${komma(a.summe)} VP · Note ${a.note}`) : null),
       a ? h('p', { class: 'dezent' }, 'Mit den Knöpfen bewertest du einzelne Sätze bzw. Teilaufgaben selbst. Rechts neben jeder Aufgabe kannst du die Punktzahl der ganzen Aufgabe direkt eintragen – diese Zahl gilt dann statt der Einzelbewertungen. Alles wird sofort gespeichert.') : null,
@@ -240,6 +244,19 @@
           handA ? h('p', { class: 'bew-hinweis' }, `Die Punktzahl dieser Aufgabe ist von Hand auf ${komma(mv)} gesetzt und gilt statt der Einzelbewertungen (${komma(x.p)}).`) : null,
           x.detail.map(teilZeile));
       }) : h('p', null, 'Noch nicht abgegeben oder Lösungsschlüssel fehlt.'));
+  }
+  function wordBoegen(k, schueler, res, keyA, keyB) {
+    if (!window.RUECKMELDUNG) return fehler(new Error('Der Word-Export konnte nicht geladen werden. Bitte die Seite neu laden.'));
+    const nm = namen();
+    const liste = schueler.map((s) => ({ s, r: res.find((x) => x.student_id === s.id) })).filter((x) => x.r && x.r.submitted_at && (x.r.variant === 'B' ? keyB : keyA))
+      .map(({ s, r }) => ({ name: nm[s.code] || '', code: s.code, klasse: k.name, fach: 'Deutsch', datum: new Date(r.submitted_at).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }), key: r.variant === 'B' ? keyB : keyA, answers: r.answers || {}, manual: r.manual || {} }))
+      .sort((a, b) => (a.name || a.code).localeCompare(b.name || b.code, 'de'));
+    if (!liste.length) return fehler(new Error('Es gibt in dieser Klasse noch keine abgegebenen Tests.'));
+    try {
+      const bytes = window.RUECKMELDUNG.docx(liste, { fuss: `Rückmeldung zum Test · Klasse ${k.name}` });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+      a.download = `Rueckmeldung_Test_${k.name.replace(/\W+/g, '_')}.docx`; document.body.appendChild(a); a.click(); a.remove();
+    } catch (e) { fehler(e); }
   }
   function csv(k, schueler, res, auswerten) {
     const nm = namen();
