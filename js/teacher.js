@@ -190,7 +190,7 @@
     let res = [], keyA = null, keyB = null;
     try { [res, keyA, keyB] = await Promise.all([store.listTestResults(k.id), store.getTestKey('A'), store.getTestKey('B')]); } catch (e) { return fehler(e); }
     const nm = namen();
-    const auswerten = (r) => { const key = r.variant === 'B' ? keyB : keyA; if (!key) return null; const tasks = key.tasks.map((t) => ({ t, ...C.scoreTask(t, r.answers || {}) })); const manual = r.manual || {}; const summe = tasks.reduce((s, x) => s + (manual[x.t.nr] != null && manual[x.t.nr] !== '' ? +manual[x.t.nr] : x.p), 0); return { tasks, summe, note: C.note(summe) }; };
+    const auswerten = (r) => { const key = r.variant === 'B' ? keyB : keyA; if (!key) return null; const manual = r.manual || {}; const tasks = key.tasks.map((t) => ({ t, ...C.scoreTask(t, r.answers || {}, manual._items) })); const summe = tasks.reduce((s, x) => s + (manual[x.t.nr] != null && manual[x.t.nr] !== '' ? +manual[x.t.nr] : x.p), 0); return { tasks, summe, note: C.note(summe) }; };
     const kopfZeile = h('div', { class: 'test-steuer' },
       h('p', null, k.test_open ? h('b', { class: 'warn' }, 'Der Test ist freigeschaltet.') : 'Der Test ist geschlossen.', ' Schülerinnen und Schüler sehen den Test erst, wenn er freigeschaltet ist. Wer begonnen hat, kann auch nach dem Schließen noch abgeben.'),
       h('button', { class: 'btn ' + (k.test_open ? '' : 'primaer'), onclick: async () => { try { await store.setTestOpen(k.id, !k.test_open); k.test_open = !k.test_open; T.zeigeKlasse(k, 'test'); } catch (e) { fehler(e); } } }, k.test_open ? 'Test schließen' : 'Test freischalten'),
@@ -208,13 +208,38 @@
         h('td', null, r ? h('button', { class: 'btn text', onclick: () => testDetail(k, s, r, auswerten) }, 'Antworten') : null, r ? h('button', { class: 'btn text gefahr', onclick: async () => { if (await C.frage(`Test von ${s.code} zurücksetzen? Die Antworten werden gelöscht und der Test kann neu geschrieben werden.`)) { await store.reopenTest(s.id); T.zeigeKlasse(k, 'test'); } } }, 'zurücksetzen') : null));
     });
     ziel.append(kopfZeile, h('div', { class: 'tab-wrap' }, h('table', { class: 'kt-tab test-tab' }, h('thead', null, h('tr', null, h('th', null, 'Code / Name'), h('th', null, 'Fassung'), h('th', null, 'Status'), ['1 (3)', '2 (4)', '3 (2)', '4 (3)', '5 (2)', '6 (2)', '7 (4)'].map((x) => h('th', { class: 'mitte' }, x)), h('th', { class: 'mitte' }, 'Σ (20)'), h('th', { class: 'mitte' }, 'Note'), h('th', null, ''))), h('tbody', null, zeilen))),
-      h('p', { class: 'dezent' }, 'Die Zahlen in grau sind automatisch berechnet. Trage eine Zahl ein, um sie zu ändern (z. B. bei Aufgabe 7). Notenschlüssel: 1 ab 17,5 · 2 ab 15 · 3 ab 12,5 · 4 ab 10 · 5 ab 5 VP.'));
+      h('p', { class: 'dezent' }, 'Die Zahlen in grau sind automatisch berechnet (mit deinen Einzelbewertungen unter „Antworten“). Trage eine Zahl ein, um die Punkte einer Aufgabe direkt zu ändern.'),
+      h('details', { class: 'notenschluessel' }, h('summary', null, 'Notenschlüssel'), h('p', { class: 'dezent' }, C.NOTENSCHLUESSEL.map(([ab, n], i, a) => `${n}: ${i ? String(a[i - 1][0] - 0.5).replace('.', ',') + '–' : '20–'}${String(ab).replace('.', ',')}`).join(' · ') + ' VP')));
   }
   function testDetail(k, s, r, auswerten) {
     const a = auswerten(r); const nm = namen();
-    seite(h('div', { class: 'klassen-kopf' }, h('button', { class: 'btn text', onclick: () => T.zeigeKlasse(k, 'test') }, '← Test'), h('h2', null, `Test ${r.variant}: ${nm[s.code] || ''} ${s.code}`), a ? h('span', { class: 'pill' }, `${String(a.summe).replace('.', ',')} VP · Note ${a.note}`) : null),
-      a ? a.tasks.map((x) => h('section', { class: 'test-aufgabe erg' }, h('div', { class: 'auftrag' }, h('div', { class: 'auftrag-nr' }, x.t.nr), h('div', { class: 'auftrag-txt' }, C.mdEl(x.t.text)), h('div', { class: 'punkte' }, `${(r.manual || {})[x.t.nr] ?? x.p} / ${x.max}`)),
-        x.t.items.map((it) => { const v = (r.answers || {})[it.id]; const ok = C.grade(it, v).ok; return h('div', { class: 'erg-zeile ' + (ok ? 'gut' : 'schlecht') }, h('span', { class: 'erg-ico' }, ok ? '✔' : '✘'), h('div', null, it.prompt ? C.mdEl(it.prompt) : null, h('p', { html: '<b>Antwort:</b> ' + C.inl(C.antwortText(it, v)) }), h('p', { class: 'dezent', html: 'Erwartet: ' + C.inl(C.loesungText(it)) }))); }))) : h('p', null, 'Noch nicht abgegeben oder Lösungsschlüssel fehlt.'));
+    const komma = (x) => String(x).replace('.', ',');
+    const speichern = async (m) => { r.manual = m; try { await store.saveManual(s.id, m); } catch (er) { fehler(er); } testDetail(k, s, r, auswerten); };
+    const setzeTeil = (id, wert) => { const m = Object.assign({}, r.manual || {}); const it = Object.assign({}, m._items || {}); if (wert == null) delete it[id]; else it[id] = wert; if (Object.keys(it).length) m._items = it; else delete m._items; speichern(m); };
+    const setzeAufgabe = (nr, wert) => { const m = Object.assign({}, r.manual || {}); if (wert === '' || wert == null) delete m[nr]; else m[nr] = +wert; speichern(m); };
+    const teilZeile = (d) => {
+      const ov = ((r.manual || {})._items || {})[d.id]; const hand = ov != null;
+      const knoepfe = Array.from({ length: d.max + 1 }, (_, w) => {
+        const txt = d.max === 1 ? (w ? '✔ richtig' : '✘ falsch') : `${w} ${w === 1 ? 'Punkt' : 'Punkte'}`;
+        return h('button', { type: 'button', class: 'bew-k' + (d.p === w ? ' an' : '') + (w === 0 ? ' null' : ''), onclick: () => setzeTeil(d.id, w === d.auto ? null : w) }, txt);
+      });
+      const zustand = d.p >= d.max ? 'gut' : d.p > 0 ? 'teil' : 'schlecht';
+      return h('div', { class: 'bew-teil ' + zustand },
+        d.items.map((it) => { const v = (r.answers || {})[it.id]; return h('div', { class: 'erg-zeile ' + zustand }, h('span', { class: 'erg-ico' }, zustand === 'gut' ? '✔' : zustand === 'teil' ? '◐' : '✘'), h('div', null, it.prompt ? C.mdEl(it.prompt) : null, h('p', { html: '<b>Antwort:</b> ' + C.inl(C.antwortText(it, v)) }), h('p', { class: 'dezent', html: 'Erwartet: ' + C.inl(C.loesungText(it)) }))); }),
+        h('div', { class: 'bew' }, h('span', { class: 'bew-label' }, 'Bewertung:'), ...knoepfe,
+          h('span', { class: 'bew-auto' }, hand ? `von Hand (automatisch: ${komma(d.auto)})` : 'automatisch'),
+          hand ? h('button', { type: 'button', class: 'btn text', onclick: () => setzeTeil(d.id, null) }, '↺ zurück auf automatisch') : null));
+    };
+    seite(h('div', { class: 'klassen-kopf' }, h('button', { class: 'btn text', onclick: () => T.zeigeKlasse(k, 'test') }, '← Test'), h('h2', null, `Test ${r.variant}: ${nm[s.code] || ''} ${s.code}`), a ? h('span', { class: 'pill' }, `${komma(a.summe)} VP · Note ${a.note}`) : null),
+      a ? h('p', { class: 'dezent' }, 'Mit den Knöpfen bewertest du einzelne Sätze bzw. Teilaufgaben selbst. Rechts neben jeder Aufgabe kannst du die Punktzahl der ganzen Aufgabe direkt eintragen – diese Zahl gilt dann statt der Einzelbewertungen. Alles wird sofort gespeichert.') : null,
+      a ? a.tasks.map((x) => {
+        const mv = (r.manual || {})[x.t.nr]; const handA = mv != null && mv !== '';
+        const inp = h('input', { class: 'punkt-in', type: 'number', step: '0.5', min: 0, max: x.max, value: handA ? mv : '', placeholder: komma(x.p), title: `aus den Einzelbewertungen: ${komma(x.p)} von ${x.max}`, onchange: (e) => { const w = e.target.value; if (w !== '' && (+w < 0 || +w > x.max)) { fehler(new Error(`Bitte eine Zahl zwischen 0 und ${x.max} eintragen.`)); e.target.value = handA ? mv : ''; return; } setzeAufgabe(x.t.nr, w); } });
+        return h('section', { class: 'test-aufgabe erg' }, h('div', { class: 'auftrag' }, h('div', { class: 'auftrag-nr' }, x.t.nr), h('div', { class: 'auftrag-txt' }, C.mdEl(x.t.text)),
+          h('div', { class: 'punkte bew-summe' }, inp, ` / ${x.max} VP`, handA ? h('div', null, h('button', { type: 'button', class: 'btn text', onclick: () => setzeAufgabe(x.t.nr, '') }, '↺ aus Einzelbewertung')) : null)),
+          handA ? h('p', { class: 'bew-hinweis' }, `Die Punktzahl dieser Aufgabe ist von Hand auf ${komma(mv)} gesetzt und gilt statt der Einzelbewertungen (${komma(x.p)}).`) : null,
+          x.detail.map(teilZeile));
+      }) : h('p', null, 'Noch nicht abgegeben oder Lösungsschlüssel fehlt.'));
   }
   function csv(k, schueler, res, auswerten) {
     const nm = namen();
