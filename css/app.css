@@ -562,3 +562,6 @@ input.eingabe.kurz { max-width: 420px; font-size: 1.05rem; }
 .bew-hinweis { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: .4rem .7rem; font-size: .88rem; margin: .4rem 0; }
 .notenschluessel { margin-top: .4rem; }
 .notenschluessel summary { cursor: pointer; font-weight: 700; color: var(--accent); }
+
+.bew-notiz { box-sizing: border-box; display: block; width: calc(100% - 36px); margin: 0 0 .7rem 36px; font: inherit; font-size: .88rem; padding: .3rem .55rem; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+.bew-notiz:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
