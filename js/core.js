@@ -154,33 +154,38 @@
     }
   };
 
-  /* Punkte im Test bzw. Probetest je Aufgabe */
-  C.scoreTask = function (task, answers) {
+  /* Punkte im Test bzw. Probetest je Aufgabe. ov = Einzelbewertungen der Lehrkraft { Teil-ID: Punkte } */
+  C.scoreTask = function (task, answers, ov) {
     const A = answers || {};
     const items = task.items;
+    const O = ov || {};
+    const hand = (id, auto) => (O[id] != null && O[id] !== '' ? +O[id] : auto);
     let p = 0; const detail = [];
     if (task.score === 'tapCount') {
       const it = items[0]; const u = C.parseTap(it.s).filter((x) => x.tap); const sel = new Set(A[it.id] || []);
       let r = 0, f = 0; u.forEach((x, i) => { if (sel.has(i)) { if (x.ok) r++; else f++; } });
-      p = Math.max(0, r - f); detail.push({ id: it.id, p, max: task.punkte });
+      const auto = Math.max(0, r - f); p = hand(it.id, auto); detail.push({ id: it.id, p, auto, max: task.punkte, items: [it] });
     } else if (task.score === 'pairs') {
       for (let i = 0; i < items.length; i += 2) {
         const ok = C.grade(items[i], A[items[i].id]).ok && C.grade(items[i + 1], A[items[i + 1].id]).ok;
-        p += ok ? 1 : 0; detail.push({ id: items[i].id, p: ok ? 1 : 0, max: 1 });
+        const q = hand(items[i].id, ok ? 1 : 0); p += q; detail.push({ id: items[i].id, p: q, auto: ok ? 1 : 0, max: 1, items: [items[i], items[i + 1]] });
       }
     } else if (task.score === 'text2') {
       items.forEach((it) => {
         const v = A[it.id]; let q = 0;
         if (it.accepted.some((a) => norm(a) === norm(v))) q = 2;
         else if (String(v || '').trim()) { const c = C.satzCheck(it, v); q = (c.hasSub ? 1 : 0) + (c.hasSub && c.hasComma && c.verbOk ? 1 : 0); }
-        p += q; detail.push({ id: it.id, p: q, max: 2, review: true });
+        const e = hand(it.id, q); p += e; detail.push({ id: it.id, p: e, auto: q, max: 2, review: true, items: [it] });
       });
     } else {
-      items.forEach((it) => { const ok = C.grade(it, A[it.id]).ok; p += ok ? 1 : 0; detail.push({ id: it.id, p: ok ? 1 : 0, max: 1 }); });
+      items.forEach((it) => { const ok = C.grade(it, A[it.id]).ok; const q = hand(it.id, ok ? 1 : 0); p += q; detail.push({ id: it.id, p: q, auto: ok ? 1 : 0, max: 1, items: [it] }); });
     }
     return { p: Math.min(p, task.punkte), max: task.punkte, detail };
   };
-  C.note = function (p) { return p >= 17.5 ? '1' : p >= 15 ? '2' : p >= 12.5 ? '3' : p >= 10 ? '4' : p >= 5 ? '5' : '6'; };
+  /* Notenschlüssel Test (20 VP) mit Tendenz: 19 VP = 1, 10 VP = 4 (linear, 1,5 VP je halbe Note), 4 VP = 5-6 (linear),
+     unter 4 VP (< 20 %) höchstens 6+; halbe Werte zugunsten der Schülerin / des Schülers gerundet */
+  C.NOTENSCHLUESSEL = [[19, '1'], [18, '1-'], [17.5, '1-2'], [16.5, '2+'], [16, '2'], [15, '2-'], [14.5, '2-3'], [13.5, '3+'], [13, '3'], [12, '3-'], [11.5, '3-4'], [10.5, '4+'], [10, '4'], [8.5, '4-'], [7.5, '4-5'], [6.5, '5+'], [5.5, '5'], [4.5, '5-'], [4, '5-6'], [2, '6+'], [0, '6']];
+  C.note = function (p) { const x = Math.round((+p || 0) * 2) / 2; const z = C.NOTENSCHLUESSEL.find(([ab]) => x >= ab); return z ? z[1] : '6'; };
 
   /* Lösung als Text (für Anzeige und Dashboard) */
   C.loesungText = function (item) {
