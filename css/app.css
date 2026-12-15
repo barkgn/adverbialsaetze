@@ -546,3 +546,19 @@ input.eingabe.kurz { max-width: 420px; font-size: 1.05rem; }
 .sw-ueberblick { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 .sw-lesen p { margin: 0 0 .6rem; line-height: 1.6; }
 .sw-fragen li { margin: .2rem 0; }
+
+/* Test: Einzelbewertung durch die Lehrkraft */
+.bew-teil { border-bottom: 1px solid var(--line); padding-bottom: .3rem; }
+.bew-teil .erg-zeile { border-bottom: 0; }
+.erg-zeile.teil .erg-ico { color: var(--gelb); font-weight: 700; }
+.bew { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin: .1rem 0 .5rem 36px; font-size: .9rem; }
+.bew-label { font-weight: 700; margin-right: .2rem; }
+.bew-k { border: 1.5px solid var(--line-strong); background: #fff; color: var(--ink); border-radius: 999px; padding: .2rem .7rem; cursor: pointer; font: inherit; font-weight: 700; }
+.bew-k:hover { border-color: var(--accent); }
+.bew-k.an { background: var(--gruen); border-color: var(--gruen); color: #fff; }
+.bew-k.null.an { background: var(--rot); border-color: var(--rot); }
+.bew-auto { color: var(--ink-muted, #666); font-size: .85rem; margin-left: .3rem; }
+.bew-summe { display: flex; flex-direction: column; align-items: flex-end; gap: .2rem; white-space: nowrap; }
+.bew-hinweis { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: .4rem .7rem; font-size: .88rem; margin: .4rem 0; }
+.notenschluessel { margin-top: .4rem; }
+.notenschluessel summary { cursor: pointer; font-weight: 700; color: var(--accent); }
