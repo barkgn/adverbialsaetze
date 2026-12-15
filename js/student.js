@@ -834,15 +834,27 @@
       if (!await C.frage('Test jetzt starten? Ab jetzt laufen 20 Minuten.')) return;
       try { t = info.test = await store.studentTest(code, 'start'); } catch (e) { toast(e.message); return; }
     }
+    /* Sicherung: frischen Stand vom Server holen, damit ein veralteter Tab oder ein zweites Gerät
+       nichts überschreibt. Lokal Gespeichertes geht vor (ist neuer), fehlende Antworten kommen vom Server. */
+    const serverStand = async () => { try { const d = await store.studentLogin(code); return (d && d.test) || null; } catch (e) { return null; } };
+    const frisch = await serverStand();
+    if (frisch) t = info.test = Object.assign({}, t, frisch);
     if (t.submitted_at) return S.zeigeAkte();
-    const antworten = Object.assign({}, LS.get('detektei-test-' + code, {}), t.answers || {});
+    const antworten = Object.assign({}, t.answers || {}, LS.get('detektei-test-' + code, {}));
+    const ergaenzen = (st) => { const sa = (st && st.answers) || {}; Object.keys(sa).forEach((k) => { if (!(k in antworten)) antworten[k] = sa[k]; }); };
     let st;
-    const sichern = () => { LS.set('detektei-test-' + code, antworten); clearTimeout(st); st = setTimeout(() => store.studentTest(code, 'save', antworten).catch(() => {}), 1500); };
+    const sichern = () => { LS.set('detektei-test-' + code, antworten); clearTimeout(st); st = setTimeout(async () => {
+      const s2 = await serverStand(); if (s2 && s2.submitted_at) return; ergaenzen(s2);
+      store.studentTest(code, 'save', antworten).catch(() => {});
+    }, 1500); };
     let abgegeben = false;
     const abgeben = async (auto) => {
       if (abgegeben) return;
       if (!auto && !await C.frage('Test jetzt abgeben? Danach kannst du nichts mehr ändern.')) return;
-      abgegeben = true;
+      abgegeben = true; clearTimeout(st);
+      const s2 = await serverStand();
+      if (s2 && s2.submitted_at) { info.test = s2; LS.del('detektei-test-' + code); return seite(h('section', { class: 'karte mitte' }, h('h2', null, 'Test schon abgegeben'), h('p', null, 'Dein Test wurde bereits abgegeben. Deine Lehrkraft sieht dein Ergebnis.'), h('button', { class: 'btn primaer', onclick: () => S.zeigeAkte() }, 'Zur Ermittlungsakte'))); }
+      ergaenzen(s2);
       try { info.test = await store.studentTest(code, 'submit', antworten); LS.del('detektei-test-' + code); }
       catch (e) { abgegeben = false; toast('Abgeben hat nicht geklappt – bitte noch einmal versuchen. (' + e.message + ')'); return; }
       seite(h('section', { class: 'karte mitte' }, h('h2', null, 'Test abgegeben'), h('p', null, 'Danke! Deine Lehrkraft sieht jetzt dein Ergebnis.'), h('button', { class: 'btn primaer', onclick: () => S.zeigeAkte() }, 'Zur Ermittlungsakte')));
