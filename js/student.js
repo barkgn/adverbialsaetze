@@ -108,7 +108,7 @@
           h('button', { class: 'btn ' + (ms.st === 'active' ? 'primaer' : ''), disabled: ms.st === 'locked', onclick: () => S.zeigeModul(m.id) }, lab)));
     });
     const testBtn = (info.test_open || (info.test && info.test.started_at)) ? h('div', { class: 'kasten test-hinweis' },
-      info.test && info.test.submitted_at ? h('p', null, h('b', null, 'Test abgegeben. '), 'Deine Lehrkraft sieht jetzt dein Ergebnis.')
+      info.test && info.test.submitted_at ? [h('p', null, h('b', null, 'Test abgegeben. '), 'Deine Lehrkraft sieht jetzt dein Ergebnis.'), window.SPIEL ? h('button', { class: 'btn', onclick: () => S.zeigeSpiel() }, 'Pausenspiel: Blöcke stapeln') : null]
         : [h('p', null, h('b', null, 'Der Test ist freigeschaltet. '), 'Du hast 20 Minuten Zeit. Starte erst, wenn deine Lehrkraft es sagt.'), h('button', { class: 'btn primaer', onclick: () => S.zeigeTest() }, info.test && info.test.started_at ? 'Test fortsetzen' : 'Test starten')]) : null;
     const hinweise = h('section', { class: 'karte' }, h('h3', null, 'Hinweise zum Fall'),
       state.clues.length ? h('ol', { class: 'hinweise' }, state.clues.slice().sort().map((n) => h('li', { html: C.inl(clueText(n)) }))) : h('p', { class: 'dezent' }, 'Noch keine Hinweise. Schließe Akte 1 ab.'));
@@ -824,6 +824,15 @@
       h('div', { class: 'nur-druck' }, themen.map((t) => h('section', { class: 'mb-thema' }, h('h2', { html: C.inl(t.titel) }), renderBlocks(t.blocks))))));
   };
 
+  /* ── Pausenspiel (nur nach Abgabe des Tests) ── */
+  S.zeigeSpiel = function () {
+    if (!(info.test && info.test.submitted_at) || !window.SPIEL) return S.zeigeAkte();
+    seite(h('section', { class: 'karte mitte' }, h('h2', null, 'Pausenspiel: Blöcke stapeln'),
+      h('p', { class: 'dezent' }, 'Für alle, die den Test schon abgegeben haben. Leise spielen – die anderen schreiben noch!'),
+      window.SPIEL.element(),
+      h('button', { class: 'btn', onclick: () => S.zeigeAkte() }, 'Zurück zur Ermittlungsakte')));
+  };
+
   /* ── Test ── */
   S.zeigeTest = async function () {
     const v = info.test_variant || 'A';
@@ -857,7 +866,7 @@
       ergaenzen(s2);
       try { info.test = await store.studentTest(code, 'submit', antworten); LS.del('detektei-test-' + code); }
       catch (e) { abgegeben = false; toast('Abgeben hat nicht geklappt – bitte noch einmal versuchen. (' + e.message + ')'); return; }
-      seite(h('section', { class: 'karte mitte' }, h('h2', null, 'Test abgegeben'), h('p', null, 'Danke! Deine Lehrkraft sieht jetzt dein Ergebnis.'), h('button', { class: 'btn primaer', onclick: () => S.zeigeAkte() }, 'Zur Ermittlungsakte')));
+      seite(h('section', { class: 'karte mitte' }, h('h2', null, 'Test abgegeben'), h('p', null, 'Danke! Deine Lehrkraft sieht jetzt dein Ergebnis.'), h('div', { class: 'aktionen mitte' }, h('button', { class: 'btn primaer', onclick: () => S.zeigeAkte() }, 'Zur Ermittlungsakte'), window.SPIEL ? h('button', { class: 'btn', onclick: () => S.zeigeSpiel() }, 'Pausenspiel: Blöcke stapeln') : null)));
     };
     seite(h('section', { class: 'pruefkopf' }, h('h1', null, 'Test'), h('p', { class: 'unter' }, T.titel.replace(/^Test: /, '')), h('p', { class: 'dezent' }, `Bearbeitungszeit: ${T.minuten} Min. · Hilfsmittel: keine · Gesamt: 20 VP`)),
       h('div', { class: 'box box-info' }, h('span', { class: 'box-label' }, 'Hinweise'), h('ul', null, h('li', null, 'Lies alle Aufgaben zuerst einmal durch.'), h('li', null, 'Es gibt keine Lupe und keine Rückmeldung. Deine Antworten werden laufend gespeichert.'))),
